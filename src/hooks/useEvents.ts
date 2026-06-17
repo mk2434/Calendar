@@ -2,67 +2,53 @@ import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import type { Event } from '../types'
 
-type NewEvent = Omit<Event, 'id' | 'created_at'>
-
-interface UseEventsReturn {
-  events: Event[]
-  loading: boolean
-  error: string | null
-  refetch: () => Promise<void>
-  addEvent: (event: NewEvent) => Promise<void>
-  deleteEvent: (id: string) => Promise<void>
-}
-
-export function useEvents(): UseEventsReturn {
-  const [events, setEvents] = useState<Event[]>([])
+export function useEvents() {
+  const [events, setEvents] = useState<Record<string, Event[]>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const fetchEvents = useCallback(async () => {
     setLoading(true)
     setError(null)
-    try {
-      const { data, error: sbError } = await supabase
-        .from('events')
-        .select('*')
-        .order('start_date', { ascending: true })
+    const { data, error } = await supabase
+      .from('events')
+      .select('*')
+      .order('start_date')
 
-      if (sbError) throw sbError
-      setEvents(data as Event[])
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch events')
-    } finally {
-      setLoading(false)
+    if (error) {
+      setError(error.message)
+    } else {
+      const grouped: Record<string, Event[]> = {}
+      ;(data ?? []).forEach(ev => {
+        const day = ev.start_date.split('T')[0]
+        if (!grouped[day]) grouped[day] = []
+        grouped[day].push(ev)
+      })
+      setEvents(grouped)
     }
-  }, [])
-
-  const addEvent = useCallback(async (event: NewEvent) => {
-    setError(null)
-    try {
-      const { error: sbError } = await supabase.from('events').insert(event)
-      if (sbError) throw sbError
-      await fetchEvents()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add event')
-      throw err
-    }
-  }, [fetchEvents])
-
-  const deleteEvent = useCallback(async (id: string) => {
-    setError(null)
-    try {
-      const { error: sbError } = await supabase.from('events').delete().eq('id', id)
-      if (sbError) throw sbError
-      setEvents(prev => prev.filter(e => e.id !== id))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete event')
-      throw err
-    }
+    setLoading(false)
   }, [])
 
   useEffect(() => {
     fetchEvents()
+
+    const channel = supabase
+      .channel('events-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, fetchEvents)
+      .subscribe()
+
+    return () => { supabase.removeChannel(channel) }
   }, [fetchEvents])
 
-  return { events, loading, error, refetch: fetchEvents, addEvent, deleteEvent }
+  const addEvent = async (event: Omit<Event, 'id' | 'created_at'>) => {
+    const { error } = await supabase.from('events').insert([event])
+    if (error) throw new Error(error.message)
+  }
+
+  const deleteEvent = async (id: string) => {
+    const { error } = await supabase.from('events').delete().eq('id', id)
+    if (error) throw new Error(error.message)
+  }
+
+  return { events, loading, error, addEvent, deleteEvent, refetch: fetchEvents }
 }

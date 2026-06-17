@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import type { MouseEvent } from 'react'
 import { useEvents } from './hooks/useEvents'
+import { useHolidays } from './hooks/useHolidays'
 import { Header } from './components/Header'
 import { CalendarGrid } from './components/CalendarGrid'
 import { AgendaList } from './components/AgendaList'
@@ -8,7 +9,6 @@ import { EventModal } from './components/EventModal'
 import type { Event } from './types'
 import './index.css'
 
-// Replace with Supabase auth user ID once auth is wired up
 const PLACEHOLDER_USER_ID = 'anonymous'
 
 interface PopoverState {
@@ -29,18 +29,19 @@ function formatTime(isoStr: string): string {
 export default function App() {
   const { events, loading, error, refetch, addEvent, deleteEvent } = useEvents()
   const [selectedMonth, setSelectedMonth] = useState(() => new Date())
+  const thisYear = useHolidays(selectedMonth.getFullYear())
+  const nextYear = useHolidays(selectedMonth.getFullYear() + 1)
+  const holidays = { ...thisYear, ...nextYear }
   const [modalOpen, setModalOpen] = useState(false)
   const [modalInitialDate, setModalInitialDate] = useState<Date | undefined>()
   const [popover, setPopover] = useState<PopoverState | null>(null)
   const [loaded, setLoaded] = useState(false)
   const popoverRef = useRef<HTMLDivElement>(null)
 
-  // Trigger fade-in after the first successful fetch
   useEffect(() => {
     if (!loading && !loaded) setLoaded(true)
   }, [loading, loaded])
 
-  // Close popover on outside click
   useEffect(() => {
     if (!popover) return
     function onDown(e: globalThis.MouseEvent) {
@@ -74,29 +75,28 @@ export default function App() {
       ? 'opacity-60'
       : 'opacity-100'
 
+  const flatEvents = Object.values(events).flat()
+
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
       <Header loading={loading} onAddEvent={() => openModal()} onRefresh={refetch} />
 
-      {/* Thin loading bar */}
       <div className={`h-0.5 bg-blue-400 transition-opacity duration-300 ${loading ? 'opacity-100' : 'opacity-0'}`}>
         <div className="h-full bg-blue-500 animate-pulse" />
       </div>
 
-      {/* Error banner */}
       {error && (
         <div className="mx-4 mt-3 px-4 py-2.5 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
           {error}
         </div>
       )}
 
-      {/* Main content — fades in after first load, dims while refetching */}
       <main className={`flex-1 p-4 md:p-6 transition-opacity duration-500 ${contentOpacity}`}>
 
-        {/* Calendar grid — desktop (≥768px) */}
         <div className="hidden md:block">
           <CalendarGrid
-            events={events}
+            events={flatEvents}
+            holidays={holidays}
             selectedMonth={selectedMonth}
             onDayClick={openModal}
             onEventClick={handleEventClick}
@@ -104,14 +104,12 @@ export default function App() {
           />
         </div>
 
-        {/* Agenda list — mobile (<768px) */}
         <div className="md:hidden">
-          <AgendaList events={events} onDelete={handleDelete} />
+          <AgendaList events={flatEvents} onDelete={handleDelete} />
         </div>
 
       </main>
 
-      {/* Add / edit modal */}
       <EventModal
         open={modalOpen}
         initialDate={modalInitialDate}
@@ -120,7 +118,6 @@ export default function App() {
         onClose={() => setModalOpen(false)}
       />
 
-      {/* Event detail popover */}
       {popover && (
         <div
           ref={popoverRef}

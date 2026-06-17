@@ -13,7 +13,8 @@
       "Bash(npm install *)",
       "Bash(PLAYWRIGHT_BROWSERS_PATH=0 node -e ' *)",
       "Bash(curl -s http://localhost:5174)",
-      "Bash(pkill -f \"vite --port\")"
+      "Bash(pkill -f \"vite --port\")",
+      "Bash(pkill -f \"vite\")"
     ]
   }
 }

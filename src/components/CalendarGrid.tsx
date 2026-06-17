@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react'
 import type { Event, EventColor } from '../types'
+import type { Holiday } from '../data/holidays'
 
 const COLOR_CLASSES: Record<EventColor, string> = {
   blue: 'bg-blue-500',
@@ -20,6 +21,7 @@ const MAX_VISIBLE = 3
 
 interface CalendarGridProps {
   events: Event[]
+  holidays: Record<string, Holiday>
   selectedMonth: Date
   onDayClick: (date: Date) => void
   onEventClick: (event: Event, e: MouseEvent<HTMLButtonElement>) => void
@@ -64,6 +66,7 @@ function eventsForDay(events: Event[], date: Date): Event[] {
 
 export function CalendarGrid({
   events,
+  holidays,
   selectedMonth,
   onDayClick,
   onEventClick,
@@ -121,6 +124,8 @@ export function CalendarGrid({
           const dayEvents = eventsForDay(events, date)
           const visible = dayEvents.slice(0, MAX_VISIBLE)
           const overflow = dayEvents.length - MAX_VISIBLE
+          const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+          const dayHoliday = holidays[dateKey]
 
           return (
             <div
@@ -148,6 +153,14 @@ export function CalendarGrid({
 
               {/* Event pills */}
               <div className="space-y-0.5">
+                {dayHoliday && (
+                  <span
+                    title={dayHoliday.name}
+                    className="w-full text-xs text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded truncate block leading-4 italic"
+                  >
+                    {dayHoliday.name}
+                  </span>
+                )}
                 {visible.map(evt => (
                   <button
                     key={evt.id}
