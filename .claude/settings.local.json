@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc *)",
+      "Bash(npm run *)",
+      "Skill(run)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5173)",
+      "Bash(chromium-cli *)",
+      "Bash(node *)",
+      "Bash(npm list *)",
+      "Bash(npx playwright *)",
+      "Read(//private/tmp/**)",
+      "Bash(npm install *)",
+      "Bash(PLAYWRIGHT_BROWSERS_PATH=0 node -e ' *)",
+      "Bash(curl -s http://localhost:5174)",
+      "Bash(pkill -f \"vite --port\")"
+    ]
+  }
+}
